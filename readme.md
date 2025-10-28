@@ -1,54 +1,45 @@
-# Шаблон для выполнения тестового задания
+# WB Tariffs Service
 
-## Описание
-Шаблон подготовлен для того, чтобы попробовать сократить трудоемкость выполнения тестового задания.
+Сервис для регулярного получения тарифов WB (короба) и выгрузки актуальных данных в Google-таблицы.  
+Хранение истории по дням в PostgreSQL. Автоматический запуск в Docker одной командой.
 
-В шаблоне настоены контейнеры для `postgres` и приложения на `nodejs`.  
-Для взаимодействия с БД используется `knex.js`.  
-В контейнере `app` используется `build` для приложения на `ts`, но можно использовать и `js`.
+## Что делает сервис
 
-Шаблон не является обязательным!\
-Можно использовать как есть или изменять на свой вкус.
+- Ежечасно забирает тарифы `https://common-api.wildberries.ru/api/v1/tariffs/box?date=YYYY-MM-DD` и записывает в БД:
+  - `day`, `warehouse`, `boxtype`, `tariff_code`, `coefficient`, `payload`, `updated_at`.
+- Держит историю по дням (за текущий день данные обновляются, не дублируются).
+- По расписанию экспортирует актуальные тарифы в одно или N Google-таблиц (IDs лежат в таблице `spreadsheets`).
+- В таблицах пишет на лист **`stocks_coefs`**, отсортировано по `coefficient` (по возрастанию).
 
-Все настройки можно найти в файлах:
-- compose.yaml
-- dockerfile
-- package.json
-- tsconfig.json
-- src/config/env/env.ts
-- src/config/knex/knexfile.ts
+## Стек
 
-## Команды:
+- Node.js + TypeScript
+- PostgreSQL + Knex (миграции/сиды)
+- Axios (WB API)
+- Google Sheets API (service account)
+- node-cron
+- Docker / Docker Compose
 
-Запуск базы данных:
-```bash
-docker compose up -d --build postgres
-```
+## Быстрый старт
 
-Для выполнения миграций и сидов не из контейнера:
-```bash
-npm run knex:dev migrate latest
-```
+> Требуется Docker Desktop.
 
-```bash
-npm run knex:dev seed run
-```
-Также можно использовать и остальные команды (`migrate make <name>`,`migrate up`, `migrate down` и т.д.)
+1. Склонировать репозиторий.
+2. Создать файл `.env` на основе `example.env` и заполнить:
+   ```env
+   DATABASE_URL=postgres://postgres:postgres@db:5432/postgres
+   POSTGRES_PORT=5432
+   POSTGRES_DB=postgres
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=postgres
 
-Для запуска приложения в режиме разработки:
-```bash
-npm run dev
-```
+   APP_PORT=5000
 
-Запуск проверки самого приложения:
-```bash
-docker compose up -d --build app
-```
+   # путь к ключу сервис-аккаунта Google
+   GOOGLE_APPLICATION_CREDENTIALS=./gcp-service-account.json
 
-Для финальной проверки рекомендую:
-```bash
-docker compose down --rmi local --volumes
-docker compose up --build
-```
-
-PS: С наилучшими пожеланиями!
+   # (опционально) список ID таблиц, если не хотите заносить через сид/БД (через запятую)
+   GOOGLE_SHEETS_IDS=
+   
+   # токен WB (Bearer)
+   WB_TOKEN=ВАШ_WB_JWT_ТОКЕН
